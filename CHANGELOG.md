@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Skip repeated detector orders in the default Tesseract decoder while
+  preserving the order of first occurrence for ties.
 - `autoqec_sim.evaluate_code(code, profile)`: one call for the logical
   error per round of a chosen tier, the exact circuit-level distance and
   its fault mass per basis, and the most probable minimum-weight

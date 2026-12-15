@@ -1856,6 +1856,25 @@ def _bposd_decoder(sig: Signature):
     )
 
 
+def _distinct_index_orders(config, num_detectors: int) -> list[list[int]] | None:
+    """Keep the first copy of each resolved Index order for fixed-beam decoding."""
+    flags = ("beam_climbing", "sparsify_errors", "verbose", "create_visualization")
+    if any(getattr(config, key, None) is not False for key in flags):
+        return None
+    orders = getattr(config, "det_orders", None)
+    if not isinstance(orders, list) or len(orders) < 2:
+        return None
+    forward = list(range(num_detectors))
+    reverse = forward[::-1]
+    unique = []
+    for order in orders:
+        if not isinstance(order, list) or order not in (forward, reverse):
+            return None
+        if order not in unique:
+            unique.append(order)
+    return unique if len(unique) < len(orders) else None
+
+
 def _tesseract_decoder(dem: stim.DetectorErrorModel):
     try:
         from tesseract_decoder import tesseract as T
@@ -1864,7 +1883,17 @@ def _tesseract_decoder(dem: stim.DetectorErrorModel):
             "the tesseract tier needs the `tesseract-decoder` package "
             "(uv run --with tesseract-decoder ..., or the `tesseract` extra)"
         ) from exc
-    return T.TesseractDecoder(T.TesseractConfig(dem=dem))
+    config = T.TesseractConfig(dem=dem)
+    # Index orders depend only on detector count, preserved by DEM preprocessing.
+    # Equal-cost ties keep the first successful order. Beam climbing changes the
+    # beam between trials, so equal permutations need not give equal results.
+    orders = _distinct_index_orders(config, dem.num_detectors)
+    if orders is not None:
+        try:
+            config = T.TesseractConfig(dem=dem, det_orders=orders)
+        except TypeError:  # older bindings without a literal-order constructor
+            return T.TesseractDecoder(config)
+    return T.TesseractDecoder(config)
 
 
 def _decode_batch_cached(dec, dets: np.ndarray, words: np.ndarray, cache: dict, num_observables: int) -> np.ndarray:

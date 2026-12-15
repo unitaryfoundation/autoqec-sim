@@ -109,3 +109,45 @@ def test_tesseract_tier_matches_sampled_tier():
         s = tess.per_basis[basis]
         assert s["decoder"] == "tesseract" and s["sampling"]["shots"] == 20_000 and s["sampling"]["failures"] > 0
     assert 0.5 < tess.p_round / sampled.p_round < 2.0
+
+
+def test_tesseract_index_orders(monkeypatch):
+    import sys
+    from types import SimpleNamespace
+
+    f, r = [0, 1, 2], [2, 1, 0]
+    config = SimpleNamespace(
+        det_orders=[r, r, f, r], beam_climbing=False, sparsify_errors=False, verbose=False, create_visualization=False
+    )
+    assert mo._distinct_index_orders(config, 3) == [r, f]
+    for flag in ("beam_climbing", "sparsify_errors", "verbose", "create_visualization"):
+        assert mo._distinct_index_orders(SimpleNamespace(**(vars(config) | {flag: True})), 3) is None
+    assert mo._distinct_index_orders(SimpleNamespace(det_orders=[r, r]), 3) is None
+    for orders in (None, [], [r, f], [r, r, [0, 2, 1]], [[0], [0]]):
+        other = SimpleNamespace(**(vars(config) | {"det_orders": orders}))
+        assert mo._distinct_index_orders(other, 3) is None
+
+    # A legacy constructor may expose the resolved orders but not accept them.
+    dem = SimpleNamespace(num_detectors=3)
+    fake = SimpleNamespace(TesseractConfig=lambda dem: config, TesseractDecoder=lambda cfg: cfg)
+    monkeypatch.setitem(sys.modules, "tesseract_decoder", SimpleNamespace(tesseract=fake))
+    assert mo._tesseract_decoder(dem) is config
+    fake.TesseractConfig = lambda dem, det_orders=None: config if det_orders is None else det_orders
+    assert mo._tesseract_decoder(dem) == [r, f]
+
+
+def test_tesseract_default_predictions():
+    import stim
+
+    t = pytest.importorskip("tesseract_decoder").tesseract
+    dem = stim.DetectorErrorModel(
+        "error(0.01) D0 L0\nerror(0.01) D1\nerror(0.01) D2 L1\n"
+        "error(0.01) D0 D1\nerror(0.01) D1 D2 L0\nerror(0) D3"
+    )
+    shots = (np.arange(16)[:, None] & (1 << np.arange(4))) != 0
+    ref = t.TesseractDecoder(t.TesseractConfig(dem=dem))
+    fast = mo._tesseract_decoder(dem)
+    np.testing.assert_array_equal(fast.decode_batch(shots), ref.decode_batch(shots))
+    for shot in shots:
+        np.testing.assert_array_equal(fast.decode(shot), ref.decode(shot))
+        assert fast.low_confidence_flag == ref.low_confidence_flag
