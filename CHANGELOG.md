@@ -123,6 +123,8 @@
   `uv run python -m experiments.<name>.run <subcommand>` in place of
   `python -m autoqec_sim.experiments.<name> <subcommand>`
   (`experiments/README.md`).
+- The README's Funding section gives DE-SC0026748, the award number for DOE's
+  Genesis Mission.
 
 ## 0.2.0 (2026-10-16)
 
