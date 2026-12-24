@@ -4,7 +4,7 @@ Rates at scale 1. Every number is sourced or labeled ASSUMPTION.
 
 | Preset | p2 | p1 | p_reset | p_meas | idle | durations (2q / 1q / meas / reset) | leakage | default timing | source |
 |---|---|---|---|---|---|---|---|---|---|
-| `forte-2308.05071` | 4.0e-3 | 2.0e-4 | 1.0e-3 (ASSUMPTION: SPAM split) | 4.0e-3 (ASSUMPTION: SPAM split) | duration, T1 10 s, T2 1 s, all qubits | 900 us / 110 us / 200 us (ASSUMPTION) / 20 us (ASSUMPTION) | none | parallel | IonQ Forte page [@ionqforte]; [@chen2024] |
+| `forte-2308.05071` | 4.0e-3 | 2.0e-4 | 1.0e-3 (ASSUMPTION: SPAM split) | 4.0e-3 (ASSUMPTION: SPAM split) | duration, T1 10 s, T_phi 1 s (the quoted T2, taken as pure dephasing), all qubits | 900 us / 110 us / 200 us (ASSUMPTION) / 20 us (ASSUMPTION) | none | parallel | IonQ Forte page [@ionqforte]; [@chen2024] |
 | `chain-2606.06455` | 8.5e-3 (read off Fig. 7, ASSUMPTION +-1e-3) | 3.2e-4 | 3.2e-4 (ASSUMPTION) | 9.0e-3 | slot: gate (5e-6, 5e-6, 4e-5), meas (5e-5, 5e-5, 4e-4), X/Y split ASSUMPTION | 0.46 ms / 0.46 ms / 9.7 ms / 0.46 ms (DERIVED, unused by the recipe) | 1.7e-3 per measurement layer, Pauli proxy | sequential | [@tham2026], Table V and Appendices C and E |
 | `board-rfc0001` | 1e-3 | none | 1e-3 | 1e-3 | slot: DEPOLARIZE1(1e-3), data qubits only | not used | none | parallel | `verify/circuit_tools.apply_noise`, `P_REF` in [@qldpcchallenge] |
 | `heron-r2` | 3.5e-3 | 2.0e-4 | 1.5e-2 (ASSUMPTION) | 1.5e-2 | duration, T1 213 us, T2 120 us, all qubits | 68 ns / 32 ns / 3.5 us (ASSUMPTION: midpoint of 3 to 4 us) / 3.53 us (ASSUMPTION) | none (unsourced) | parallel | see below |
@@ -30,7 +30,7 @@ measurement, reset (measurement followed by a conditional X).
 | crosstalk | 0 | [@vezvaee2026] names coherent ZZ crosstalk as the dominant term dynamical decoupling suppresses, with no rate; set `Correlated(crosstalk=...)` per run |
 
 The Heron idle term at these numbers is small per layer (CZ layer pz =
-2.8e-4, meas layer pz = 1.5e-2 at scale 1) because T2 is 1800 CZ
+2.0e-4, meas layer pz = 1.0e-2 at scale 1) because T2 is 1800 CZ
 durations; the measurement layer dominates the idle budget, the reverse of
 the Forte set.
 

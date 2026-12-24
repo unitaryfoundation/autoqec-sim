@@ -123,6 +123,15 @@
   `uv run python -m experiments.<name>.run <subcommand>` in place of
   `python -m autoqec_sim.experiments.<name> <subcommand>`
   (`experiments/README.md`).
+- `Idle(kind="duration")` no longer counts T1 relaxation twice in the Z
+  rate. `T2` is the total coherence time, so `pz = t / (2 T2) - t / (4 T1)`,
+  and a `heron-r2` qubit idles with the stated T2 of 120 us instead of
+  93.6 us (measurement-layer pz 1.05e-2, was 1.46e-2). The new `T_phi`
+  field takes a pure dephasing time in place of `T2`; the Forte preset uses
+  it and stays bit-identical to `ion_noise`. `T1`, `T2`, and `T_phi` must be
+  positive and finite, and `T2` at most `2 T1`. The tracked reports that use
+  a T1/T2 idle (`hardware_comparison`, and the Heron rows of `noise_aware`,
+  `topologies`, `memory_objective`, and `memory_ppo`) predate this change.
 
 ## 0.2.0 (2026-10-16)
 

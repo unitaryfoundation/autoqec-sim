@@ -20,7 +20,8 @@ FORTE = Params(
     p1=2.0e-4,            # Forte page "0.02%"; paper Sec. 3.1 median 2.0e-4
     p_reset=1.0e-3,       # ASSUMPTION: split of the 0.5% SPAM (SPEC.md)
     p_meas=4.0e-3,        # ASSUMPTION: same split
-    idle=Idle(kind="duration", T1=10.0, T2=1.0, scope="all"),  # Forte page T2 ~1 s, T1 10-100 s
+    # Forte page T2 ~1 s, T1 10-100 s; the T2 is taken as pure dephasing, as in ion_noise
+    idle=Idle(kind="duration", T1=10.0, T_phi=1.0, scope="all"),
     t_2q=900e-6,          # paper Sec. 2 "about 900 us"
     t_1q=110e-6,          # paper Sec. 2
     t_meas=200e-6,        # ASSUMPTION (SPEC.md)

@@ -23,13 +23,15 @@ class Idle:
     """Idle channel of a layer, applied to every qubit in `scope` not
     operated in an active layer.
 
-    kind "duration": PAULI_CHANNEL_1(t / (4 T1), t / (4 T1), t / (2 T2)) with
-      t the layer's wall-clock duration (slowest instruction class present).
-      Pure dephasing from T2 plus a Pauli-twirled amplitude term, linear in
-      t (t << T1, T2). The T2 here is the measured T2 (Hahn or Ramsey as the
-      source states), used as a total dephasing time: the pz formula does
-      not subtract the T1 contribution, which is the same convention as
-      ion_noise.
+    kind "duration": PAULI_CHANNEL_1(t / (4 T1), t / (4 T1), pz) with t the
+      layer's wall-clock duration (slowest instruction class present), the
+      Pauli twirl of amplitude damping and pure dephasing, linear in t
+      (t << T1, T2). Give exactly one of
+        T2: the measured T2 (Hahn or Ramsey as the source states), a total
+          that includes the T1 contribution, so pz = t / (2 T2) - t / (4 T1)
+          and T2 <= 2 T1;
+        T_phi: the pure dephasing time, pz = t / (2 T_phi), the convention
+          of ion_noise.
     kind "slot": a fixed channel per layer class, `gate` for layers without
       a measurement and `meas` for layers with one. Each is a scalar
       (emitted as DEPOLARIZE1(rate), the board's form) or a 3-tuple
@@ -49,6 +51,7 @@ class Idle:
     meas: float | tuple[float, float, float] | None = None
     scope: str = "all"
     bias: float | None = None
+    T_phi: float | None = None
 
     def __post_init__(self):
         if self.kind not in ("none", "duration", "slot"):
@@ -57,8 +60,15 @@ class Idle:
             raise ValueError("idle bias must be non-negative")
         if self.scope not in ("all", "data"):
             raise ValueError(f"unknown idle scope {self.scope!r}")
-        if self.kind == "duration" and (not self.T1 or not self.T2):
-            raise ValueError("duration idle needs T1 and T2")
+        if self.kind == "duration":
+            if self.T1 is None or (self.T2 is None) == (self.T_phi is None):
+                raise ValueError("duration idle needs T1 and exactly one of T2 and T_phi")
+            for k in ("T1", "T2", "T_phi"):
+                v = getattr(self, k)
+                if v is not None and not (v > 0 and math.isfinite(v)):
+                    raise ValueError(f"{k} must be positive and finite")
+            if self.T2 is not None and self.T2 > 2 * self.T1:
+                raise ValueError("T2 must not exceed 2 T1")
         if self.kind == "slot" and (self.gate is None or self.meas is None):
             raise ValueError("slot idle needs gate and meas channels")
 
@@ -191,6 +201,8 @@ class Params:
             return False
         if self.correlated.exclusive and len(self.correlated.gate_pairs) > 1:
             return False
+        if self.idle.kind == "duration" and self.idle.T2 == 2 * self.idle.T1:
+            return False                           # pz = 0
         if self.idle.kind == "slot":
             for ch in (self.idle.gate, self.idle.meas):
                 if isinstance(ch, tuple) and any(x == 0 for x in ch) and sum(ch) > 0:
@@ -239,8 +251,9 @@ class Profile:
 def scaled(params: Params, scale: float) -> dict:
     """Every rate of `params` multiplied by `scale`, durations unchanged.
     The arithmetic mirrors ion_noise.ion_params so the ion presets stay
-    bit-identical: per-second idle rates are scale / (2 T2) and
-    scale / (4 T1), multiplied by the layer duration at emission time."""
+    bit-identical: per-second idle rates are scale / (4 T1) for X and Y and
+    scale / (2 T_phi) for Z, multiplied by the layer duration at emission
+    time. With T2 given, 1 / (2 T_phi) = 1 / (2 T2) - 1 / (4 T1)."""
     if scale < 0:
         raise ValueError("scale must be non-negative")
 
@@ -267,8 +280,11 @@ def scaled(params: Params, scale: float) -> dict:
     }
     idle = params.idle
     if idle.kind == "duration":
-        out["z_rate"] = scale / (2.0 * idle.T2)
         out["xy_rate"] = scale / (4.0 * idle.T1)
+        if idle.T_phi is not None:
+            out["z_rate"] = scale / (2.0 * idle.T_phi)
+        else:
+            out["z_rate"] = scale / (2.0 * idle.T2) - out["xy_rate"]
     elif idle.kind == "slot":
         out["idle_gate"] = s_idle(idle.gate)
         out["idle_meas"] = s_idle(idle.meas)

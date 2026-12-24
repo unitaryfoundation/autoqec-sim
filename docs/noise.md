@@ -32,7 +32,7 @@ returns the list without raising.
 | `Params.p2`, `bias2`, `pauli2` | two-qubit gate error, its bias, or an explicit 15-vector in stim `PAULI_CHANNEL_2` order |
 | `Params.p1`, `bias1` | single-qubit unitary error and bias |
 | `Params.p_reset`, `p_meas` | X_ERROR after R and Z_ERROR after RX; flip probability on M and MX |
-| `Params.idle` | `Idle(kind="duration", T1, T2)` or `Idle(kind="slot", gate, meas)` or `kind="none"`; `scope` "all" or "data"; optional `bias` for scalar slot rates |
+| `Params.idle` | `Idle(kind="duration", T1, T2)` (or `T_phi`, the pure dephasing time, in place of `T2`) or `Idle(kind="slot", gate, meas)` or `kind="none"`; `scope` "all" or "data"; optional `bias` for scalar slot rates |
 | `Params.leakage` | `Leakage(per_meas_layer, per_2q, mode="pauli"/"heralded", herald_detectors)` |
 | `Params.correlated` | `Correlated(gate_pairs=((pauli2, rate), ...), exclusive, crosstalk, crosstalk_pauli)` |
 | `Params.t_2q`, `t_1q`, `t_meas`, `t_reset` | layer durations by instruction class, seconds |
